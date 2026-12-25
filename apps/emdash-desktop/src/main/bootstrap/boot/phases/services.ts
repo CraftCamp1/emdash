@@ -226,8 +226,6 @@ export async function bootServices(
   });
   const getMementosRuntimeClient = async () => clients.mementos;
   const getPullRequestsRuntimeClient = async () => clients.pullRequests;
-  const getTerminalsRuntimeClient = async () => clients.terminals;
-  const getTuiAgentsRuntimeClient = async () => clients.tuiAgents;
   previewServerService.attachSshRuntime({
     getConnectionState: (connectionId) =>
       infrastructure.ssh.manager.getConnectionState(connectionId),
@@ -401,15 +399,7 @@ export async function bootServices(
       tuiConversationDependencies
     );
   const workspaceCreations = new WorkspaceCreations();
-  const sessionCleanupDependencies: SessionCleanupDependencies = {
-    getAcpRuntimeClient: async () => clients.acp,
-    getProjectTerminals: (projectId: string) => {
-      const attached = projectManager.requireAttached(projectId);
-      return attached.success ? attached.data.terminals : undefined;
-    },
-    getTerminalsRuntimeClient,
-    getTuiAgentsRuntimeClient,
-  };
+  const sessionCleanupDependencies: SessionCleanupDependencies = { runtimes };
   const lifecycleSessions: TaskSessionCleanup = {
     resolve: (database, scope, context) =>
       resolveLifecycleSessionTargets(sessionCleanupDependencies, database, scope, context),

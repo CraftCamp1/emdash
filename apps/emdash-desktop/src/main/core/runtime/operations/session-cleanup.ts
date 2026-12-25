@@ -1,8 +1,10 @@
 import {
   parseHostRef,
   sshConnectionIdOf,
+  type HostRef,
   type SerializedHostRef,
 } from '@emdash/core/primitives/host/api';
+import type { Result } from '@emdash/shared';
 import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 import { hostFileRefFromNativePath } from '@core/primitives/desktop-runtime/api';
 import { makePtySessionId } from '@core/primitives/pty/api';
@@ -33,13 +35,20 @@ export type LifecycleSessionContext = {
   workspacePath?: string;
 };
 
+type SessionRuntimes = {
+  acp: Pick<AcpRuntimeClient, 'terminate'>;
+  terminals: Pick<TerminalsRuntimeClient, 'kill' | 'killTmuxSessions'>;
+  tuiAgents: Pick<TuiAgentsRuntimeClient, 'delete'>;
+};
+
+/**
+ * Structural slice of the runtime broker. Sessions are killed on the host they run on, and
+ * without a project attachment: project deletion drops the attachment before this runs.
+ */
 export type SessionCleanupDependencies = {
-  getAcpRuntimeClient(): Promise<AcpRuntimeClient>;
-  getProjectTerminals(
-    projectId: string
-  ): Pick<TerminalsRuntimeClient, 'killTmuxSessions'> | undefined;
-  getTerminalsRuntimeClient(): Promise<TerminalsRuntimeClient>;
-  getTuiAgentsRuntimeClient(): Promise<TuiAgentsRuntimeClient>;
+  runtimes: {
+    client(host: HostRef): Promise<Result<SessionRuntimes, { type: string; message: string }>>;
+  };
 };
 
 type SessionTargetSets = {
@@ -111,13 +120,13 @@ export async function resolveLifecycleSessionTargets(
 export async function killLifecycleAcpSessions(
   dependencies: SessionCleanupDependencies,
   _db: AppDb,
-  _operation: LifecycleSessionScope,
+  operation: LifecycleSessionScope,
   targets: LifecycleSessionTargets
 ): Promise<void> {
   if (targets.acpConversationIds.length === 0) return;
-  const client = await dependencies.getAcpRuntimeClient();
+  const { acp } = await sessionRuntimes(dependencies, operation);
   for (const conversationId of targets.acpConversationIds) {
-    const result = await client.terminate({ conversationId });
+    const result = await acp.terminate({ conversationId });
     if (!result.success && !isMissingError(result.error)) {
       throw new Error(errorMessage(result.error));
     }
@@ -131,18 +140,15 @@ export async function killLifecycleTerminalSessions(
   context: LifecycleSessionContext,
   targets: LifecycleSessionTargets
 ): Promise<void> {
-  if (targets.tuiConversationIds.length > 0) {
-    const tui = await dependencies.getTuiAgentsRuntimeClient();
-    for (const conversationId of targets.tuiConversationIds) {
-      const result = await tui.delete({ conversationId });
-      if (!result.success && !isMissingError(result.error)) {
-        throw new Error(errorMessage(result.error));
-      }
+  const { terminals: terminalClient, tuiAgents } = await sessionRuntimes(dependencies, operation);
+  for (const conversationId of targets.tuiConversationIds) {
+    const result = await tuiAgents.delete({ conversationId });
+    if (!result.success && !isMissingError(result.error)) {
+      throw new Error(errorMessage(result.error));
     }
   }
 
   if (context.workspacePath) {
-    const terminalClient = await dependencies.getTerminalsRuntimeClient();
     const workspace = hostFileRefFromNativePath(
       context.workspacePath,
       sshConnectionIdOf(parseHostRef(operation.hostRef))
@@ -155,13 +161,20 @@ export async function killLifecycleTerminalSessions(
     }
   }
 
-  if (!operation.projectId || targets.tmuxSessionIdentities.length === 0) return;
-  const projectTerminals = dependencies.getProjectTerminals(operation.projectId);
-  if (!projectTerminals) return;
-  await projectTerminals.killTmuxSessions({
+  if (targets.tmuxSessionIdentities.length === 0) return;
+  await terminalClient.killTmuxSessions({
     sessionIdentities: targets.tmuxSessionIdentities,
     workspaceLabel: context.workspacePath ? workspaceLabel(context.workspacePath) : undefined,
   });
+}
+
+async function sessionRuntimes(
+  dependencies: SessionCleanupDependencies,
+  operation: LifecycleSessionScope
+): Promise<SessionRuntimes> {
+  const runtime = await dependencies.runtimes.client(parseHostRef(operation.hostRef));
+  if (!runtime.success) throw new Error(runtime.error.message);
+  return runtime.data;
 }
 
 function workspaceLabel(path: string): string {
