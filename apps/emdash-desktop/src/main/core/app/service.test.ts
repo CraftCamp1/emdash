@@ -496,6 +496,28 @@ describe('AppService.openIn', () => {
     );
   });
 
+  it('resolves a Linux open-in after the launcher stays running', async () => {
+    vi.useFakeTimers();
+    setPlatform('linux');
+    const child = Object.assign(new EventEmitter(), { unref: vi.fn() });
+    mocks.spawn.mockReturnValue(child);
+
+    const launch = appService.openIn({ app: 'zed', path: '/workspace/project' });
+    await vi.advanceTimersByTimeAsync(WINDOWS_EARLY_EXIT_MS);
+    await launch;
+
+    expect(mocks.spawn).toHaveBeenCalledWith(
+      "zed '/workspace/project' || xdg-open '/workspace/project'",
+      expect.objectContaining({
+        cwd: '/workspace/project',
+        detached: true,
+        shell: true,
+        stdio: 'ignore',
+      })
+    );
+    expect(child.unref).toHaveBeenCalledOnce();
+  });
+
   it.skipIf(process.platform === 'win32')(
     'opens the default Linux terminal through the shell fallback chain',
     async () => {

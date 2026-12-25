@@ -47,7 +47,9 @@ describe('resolveDefaultDatabasePath', () => {
     expect(existsSync(temporaryPath)).toBe(false);
     const current = new Database(currentPath, { readonly: true });
     expect(current.prepare('SELECT value FROM imported').get()).toEqual({ value: 'kept' });
-    expect(current.prepare('SELECT COUNT(*) AS count FROM app_secrets').get()).toEqual({ count: 0 });
+    expect(current.prepare('SELECT COUNT(*) AS count FROM app_secrets').get()).toEqual({
+      count: 0,
+    });
     current.close();
   });
 
