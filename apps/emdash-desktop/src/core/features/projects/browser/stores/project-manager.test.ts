@@ -1224,7 +1224,7 @@ describe('ProjectManagerStore project creation', () => {
         repositoryName: 'project',
         repositoryOwner: 'acme',
         repositoryVisibility: 'private',
-        githubAccountId: 'github.com:42',
+        repositoryAccountId: 'github.com:42',
       },
       { id: 'optimistic-project' }
     );
@@ -1490,7 +1490,7 @@ describe('ProjectManagerStore project creation', () => {
         repositoryName: 'project',
         repositoryOwner: 'acme',
         repositoryVisibility: 'private',
-        githubAccountId: 'github.com:42',
+        repositoryAccountId: 'github.com:42',
       },
       { id: 'optimistic-project' }
     );
@@ -1584,7 +1584,7 @@ describe('ProjectManagerStore project creation', () => {
         repositoryName: 'project',
         repositoryOwner: 'acme',
         repositoryVisibility: 'private',
-        githubAccountId: 'ghe.example.com:168',
+        repositoryAccountId: 'ghe.example.com:168',
       },
       { id: 'optimistic-project' }
     );
@@ -1615,7 +1615,7 @@ describe('ProjectManagerStore project creation', () => {
         repositoryName: 'project',
         repositoryOwner: 'acme',
         repositoryVisibility: 'private',
-        githubAccountId: 'github.com:42',
+        repositoryAccountId: 'github.com:42',
       },
       { id: 'optimistic-project' }
     );
@@ -1659,7 +1659,7 @@ describe('ProjectManagerStore project creation', () => {
         repositoryName: 'project',
         repositoryOwner: 'acme',
         repositoryVisibility: 'private',
-        githubAccountId: 'github.com:42',
+        repositoryAccountId: 'github.com:42',
       },
       { id: 'optimistic-project' }
     );
@@ -1708,7 +1708,7 @@ describe('ProjectManagerStore project creation', () => {
         repositoryName: 'project',
         repositoryOwner: 'acme',
         repositoryVisibility: 'private',
-        githubAccountId: 'github.com:42',
+        repositoryAccountId: 'github.com:42',
       },
       { id: 'optimistic-project' }
     );
